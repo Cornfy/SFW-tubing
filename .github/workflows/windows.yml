@@ -1,4 +1,4 @@
-name: SFW Tubing Windows
+name: Tubing Windows
 on:
   push:
     branches: [release/template]
@@ -73,6 +73,8 @@ jobs:
           # ReadTag in the core build tool uses git describe. This tag stays on the runner.
           git -C ../sing-box tag "v${{ steps.versions.outputs.version }}"
           if ($LASTEXITCODE) { throw "Unable to label build" }
+          git -C ../sing-box apply ../desktop/patches/windows-brand.patch
+          if ($LASTEXITCODE) { throw "Windows branding patch failed" }
           git -C dashboard apply ../patches/dashboard-template.patch
           if ($LASTEXITCODE) { throw "Dashboard patch failed" }
           rustup show active-toolchain
@@ -104,10 +106,10 @@ jobs:
             Remove-Item Env:PFX_BASE64, Env:PFX_PASSWORD
             pnpm exec tsx scripts/package.ts win-architecture x64
             if ($LASTEXITCODE) { throw "Packaging failed" }
-            $installer = @(Get-ChildItem release/SFW-Tubing-*.exe)
+            $installer = @(Get-ChildItem release/Tubing-*.exe)
             if ($installer.Count -ne 1) { throw "Expected one installer" }
             $root = 'release/win-unpacked'
-            foreach ($file in @($installer[0].FullName, "$root/sing-box.exe", "$root/resources/daemon/sing-box-daemon.exe", "$root/resources/daemon/tubing-template.exe", "$root/resources/native/windows_share.node")) {
+            foreach ($file in @($installer[0].FullName, "$root/Tubing.exe", "$root/resources/daemon/Tubing-daemon.exe", "$root/resources/daemon/tubing-template.exe", "$root/resources/native/windows_share.node")) {
               $sig = Get-AuthenticodeSignature -LiteralPath $file
               if (!$sig.SignerCertificate -or !$sig.TimeStamperCertificate -or $sig.Status -notin @('Valid','NotTrusted','UnknownError')) { throw "Missing or invalid signature on $file" }
               if ($sig.SignerCertificate.GetCertHashString('SHA256') -ne 'F0F8B822C35E18567B6D409C25202A897C6B8B59D20748ED947E39E7EA463692') { throw "Unexpected signer on $file" }
@@ -118,9 +120,9 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: SFW-Tubing-x64
+          name: Tubing-x64
           path: |
-            desktop/release/SFW-Tubing-*.exe
+            desktop/release/Tubing-*.exe
             desktop/release/SHA256SUMS.txt
           if-no-files-found: error
   publish:
@@ -132,10 +134,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SFW-Tubing-x64
+          name: Tubing-x64
       - name: Publish signed installer
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          gh release create "v${{ needs.build.outputs.version }}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SFW Tubing ${{ needs.build.outputs.version }}" --notes "Windows x64 · Self-signed by Cornfy. Back up existing sing-box profiles before installation." SFW-Tubing-*.exe SHA256SUMS.txt
+          gh release create "v${{ needs.build.outputs.version }}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tubing ${{ needs.build.outputs.version }}" --notes "Windows x64 · Self-signed by Cornfy. Back up existing sing-box profiles before installation." Tubing-*.exe SHA256SUMS.txt

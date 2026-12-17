@@ -32,7 +32,7 @@ exports.afterPack = async (context) => {
     return;
   }
   for (const relativePath of [
-    ["daemon", "sing-box-daemon.exe"],
+    ["daemon", "Tubing-daemon.exe"],
     ["daemon", "tubing-template.exe"],
     ["native", "windows_share.node"],
   ]) {

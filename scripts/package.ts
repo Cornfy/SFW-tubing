@@ -264,7 +264,7 @@ async function runWindowsElectronBuilder(
   artifactArchitecture: string,
   signingConfiguration: WindowsSigningConfiguration,
 ): Promise<void> {
-  const artifactName = `SFW-Tubing-\${version}-${artifactArchitecture}${developmentPackage ? "-dev" : ""}.\${ext}`;
+  const artifactName = `Tubing-\${version}-${artifactArchitecture}${developmentPackage ? "-dev" : ""}.\${ext}`;
   const unpackedDirectory = {
     x64: "win-unpacked",
     x86: "win-ia32-unpacked",
@@ -362,7 +362,7 @@ async function packageWindowsArchitecture(artifactArchitecture: string) {
   if (architecture === undefined) {
     throw new Error(`unknown Windows architecture: ${artifactArchitecture}`);
   }
-  const stagedPaths = ["tubing-template.exe", "sing-box-daemon.exe", "windows_share.node"];
+  const stagedPaths = ["tubing-template.exe", "Tubing-daemon.exe", "windows_share.node"];
   if (architecture.includesCronet) {
     stagedPaths.push("libcronet.dll");
   }
@@ -430,7 +430,7 @@ async function packageWindows() {
         "bin",
         "windows",
         architecture.builderArchitectureName,
-        "sing-box-daemon.exe",
+        "Tubing-daemon.exe",
       );
       await buildBoxdd("windows", architecture.goArchitecture, outputPath);
       const helper = path.join(path.dirname(outputPath), "tubing-template.exe");
