@@ -119,13 +119,14 @@ export interface OpenConnectBrowserBridge {
 
 export type ProfilesResult = { ok: true; value: unknown } | { ok: false; error: string };
 
-export type ProfileType = "local" | "remote";
+export type ProfileType = "local" | "remote" | "template";
 
 export interface ProfileMetadata {
   id: string;
   name: string;
   type: ProfileType;
   remoteUrl?: string;
+  template?: { source: string; subscriptions: string };
   autoUpdate: boolean;
   autoUpdateIntervalMinutes: number;
   lastUpdated?: number;
@@ -141,6 +142,7 @@ export interface ProfileCreate {
   type: ProfileType;
   content?: string;
   remoteUrl?: string;
+  template?: { source: string; subscriptions: string };
   autoUpdate?: boolean;
   autoUpdateIntervalMinutes?: number;
 }
@@ -148,6 +150,7 @@ export interface ProfileCreate {
 export interface ProfileMetadataPatch {
   name?: string;
   remoteUrl?: string;
+  template?: { source: string; subscriptions: string };
   autoUpdate?: boolean;
   autoUpdateIntervalMinutes?: number;
 }
@@ -165,7 +168,7 @@ export interface ProfilesBridge {
   startService(): Promise<void>;
   takeOverService(): Promise<void>;
   pickImportFile(): Promise<{ fileName: string; data: Uint8Array } | null>;
-  exportFile(id: string): Promise<boolean>;
+  exportFile(id: string, templateSource?: boolean): Promise<boolean>;
   importData(fileName: string, data: Uint8Array): Promise<void>;
   decodeData(data: Uint8Array): Promise<{ name: string }>;
   exportData(id: string): Promise<boolean>;

@@ -159,6 +159,11 @@ function createSchema(store: SettingsDatabase): void {
       last_updated INTEGER,
       item_order INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS template_sources (
+      id TEXT PRIMARY KEY,
+      source TEXT NOT NULL,
+      subscriptions TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS preferences (
       name TEXT PRIMARY KEY,
       data BLOB NOT NULL

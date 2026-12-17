@@ -1,0 +1,214 @@
+diff --git a/src/app/desktop.ts b/src/app/desktop.ts
+index 0578d2b..707f2b2 100644
+--- a/src/app/desktop.ts
++++ b/src/app/desktop.ts
+@@ -25,5 +25,5 @@ export interface DaemonConnectionState {
+ }
+ 
+-export type DesktopProfileType = "local" | "remote";
++export type DesktopProfileType = "local" | "remote" | "template";
+ 
+ export interface DesktopProfile {
+@@ -32,4 +32,5 @@ export interface DesktopProfile {
+   type: DesktopProfileType;
+   remoteUrl?: string;
++  template?: { source: string; subscriptions: string };
+   autoUpdate: boolean;
+   autoUpdateIntervalMinutes: number;
+@@ -59,4 +60,5 @@ export interface DesktopProfileCreate {
+   content?: string;
+   remoteUrl?: string;
++  template?: { source: string; subscriptions: string };
+   autoUpdate?: boolean;
+   autoUpdateIntervalMinutes?: number;
+@@ -66,4 +68,5 @@ export interface DesktopProfilePatch {
+   name?: string;
+   remoteUrl?: string;
++  template?: { source: string; subscriptions: string };
+   autoUpdate?: boolean;
+   autoUpdateIntervalMinutes?: number;
+@@ -314,5 +317,5 @@ export interface DesktopHost {
+     updateRemote(id: string): Promise<void>;
+     pickImportFile(): Promise<{ fileName: string; data: Uint8Array } | null>;
+-    exportFile(id: string): Promise<boolean>;
++    exportFile(id: string, templateSource?: boolean): Promise<boolean>;
+     importData(fileName: string, data: Uint8Array): Promise<void>;
+     decodeData(data: Uint8Array): Promise<{ name: string }>;
+diff --git a/src/app/translations.ts b/src/app/translations.ts
+index 67007d6..c4e7258 100644
+--- a/src/app/translations.ts
++++ b/src/app/translations.ts
+@@ -365,4 +365,8 @@ export const TRANSLATIONS = {
+   "Profile": { "zh-Hans": "配置", "zh-Hant": "配置", "fa": "پیکربندی", "ru": "Конфигурация" },
+   "Profiles": { "zh-Hans": "配置", "zh-Hant": "配置", "fa": "پیکربندی", "ru": "Конфигурация" },
++  "Export template with subscriptions": { "zh-Hans": "导出模板（含订阅地址）", "zh-Hant": "匯出範本（含訂閱網址）", "fa": "ذخیره الگو همراه اشتراک‌ها", "ru": "Экспорт шаблона с подписками" },
++  "Template": { "zh-Hans": "模板", "zh-Hant": "範本", "fa": "الگو", "ru": "Шаблон" },
++  "Template URL or JSON": { "zh-Hans": "模板地址或 JSON", "zh-Hant": "範本網址或 JSON", "fa": "نشانی الگو یا JSON", "ru": "Ссылка или JSON шаблона" },
++  "Subscription URLs (optional, one per line)": { "zh-Hans": "订阅地址（可选，每行一个）", "zh-Hant": "訂閱網址（選填，每行一個）", "fa": "نشانی اشتراک‌ها (اختیاری، هر خط یکی)", "ru": "Ссылки подписок (необязательно, по одной в строке)" },
+   "New Profile": { "zh-Hans": "新建配置", "zh-Hant": "新建配置", "fa": "پیکربندی جدید", "ru": "Новая конфигурация" },
+   "Import from File": { "zh-Hans": "从文件导入", "zh-Hant": "從文件導入", "fa": "وارد کردن از فایل", "ru": "Импорт из файла" },
+diff --git a/src/views/ProfileViews.tsx b/src/views/ProfileViews.tsx
+index 87b8dd5..9cab65b 100644
+--- a/src/views/ProfileViews.tsx
++++ b/src/views/ProfileViews.tsx
+@@ -37,5 +37,5 @@ const JsonEditor = lazy(() =>
+ function ProfileTypeLabel(props: { type: DesktopProfileType }) {
+   const { t } = useI18n();
+-  return <>{props.type === "remote" ? t("Remote") : t("Local")}</>;
++  return <>{props.type === "template" ? t("Template") : props.type === "remote" ? t("Remote") : t("Local")}</>;
+ }
+ 
+@@ -50,5 +50,5 @@ function ProfileInfo(props: { profile: DesktopProfile }) {
+         <ProfileTypeLabel type={profile.type} />
+       </span>
+-      {profile.type === "remote" && profile.lastUpdated !== undefined && (
++      {profile.type !== "local" && profile.lastUpdated !== undefined && (
+         <span className={styles.profileInfoItem}>
+           <Icon name="schedule" size={12} />
+@@ -118,4 +118,9 @@ function ShareMenuItems(props: {
+         </MenuItem>
+       )}
++      {props.profile.type === "template" && (
++        <MenuItem icon="save" onSelect={() => void props.host.profiles.exportFile(props.profile.id, true).catch(showError)}>
++          {t("Export template with subscriptions")}
++        </MenuItem>
++      )}
+       {props.profile.type === "remote" && (
+         <MenuItem icon="qr_code" onSelect={props.onShowQR}>
+@@ -204,5 +209,5 @@ export function ProfileCard(props: { host: DesktopHost }) {
+                   <Icon name="edit" size={16} />
+                 </IconButton>
+-                {selected.type === "remote" && (
++                {selected.type !== "local" && (
+                   <IconButton title={t("Update")} disabled={updating} onClick={updateRemote}>
+                     <span className={updating ? styles.spin : undefined}>
+@@ -369,5 +374,5 @@ function ProfilePickerDialog(props: { host: DesktopHost; onClose: () => void })
+                     {t("Edit")}
+                   </MenuItem>
+-                  {profile.type === "remote" && (
++                  {profile.type !== "local" && (
+                     <MenuItem icon="sync" onSelect={() => updateRemote(profile)}>
+                       {t("Update")}
+@@ -397,4 +402,27 @@ function ProfilePickerDialog(props: { host: DesktopHost; onClose: () => void })
+ }
+ 
++type TemplateInput = NonNullable<DesktopProfile["template"]>;
++
++function TemplateFields({ value, change }: { value: TemplateInput; change: (input: TemplateInput) => void }) {
++  const { t } = useI18n();
++  return (
++    <>
++      <Field label={t("Template URL or JSON")}>
++        <textarea className="input" rows={4} style={{ height: "auto" }} spellCheck={false}
++          value={value.source} onChange={(event) => change({ ...value, source: event.target.value })} />
++      </Field>
++      <Field label={t("Subscription URLs (optional, one per line)")}>
++        <textarea className="input" rows={3} style={{ height: "auto" }} spellCheck={false}
++          value={value.subscriptions} onChange={(event) => change({ ...value, subscriptions: event.target.value })} />
++      </Field>
++    </>
++  );
++}
++
++function isTemplate(content?: string) {
++  if (!content) return false;
++  try { return Boolean(JSON.parse(content)?._extra); } catch { return false; }
++}
++
+ function CreateProfileDialog(props: {
+   host: DesktopHost;
+@@ -405,5 +433,6 @@ function CreateProfileDialog(props: {
+   const { t } = useI18n();
+   const [name, setName] = useState(props.initial?.name ?? "");
+-  const [type, setType] = useState<DesktopProfileType>(props.initial?.type ?? "local");
++  const [type, setType] = useState<DesktopProfileType>(props.initial?.type ?? (isTemplate(props.initial?.content) ? "template" : "local"));
++  const [template, setTemplate] = useState({ source: props.initial?.content ?? "", subscriptions: "" });
+   const [remoteUrl, setRemoteUrl] = useState(props.initial?.remoteUrl ?? "");
+   const [autoUpdate, setAutoUpdate] = useState(true);
+@@ -411,5 +440,5 @@ function CreateProfileDialog(props: {
+   const [busy, setBusy] = useState(false);
+ 
+-  const valid = name.trim() !== "" && (type === "local" || remoteUrl.trim() !== "");
++  const valid = name.trim() !== "" && (type === "local" || (type === "template" ? template.source : remoteUrl).trim() !== "");
+ 
+   const create = () => {
+@@ -421,6 +450,7 @@ function CreateProfileDialog(props: {
+         content: type === "local" ? props.initial?.content : undefined,
+         remoteUrl: type === "remote" ? remoteUrl.trim() : undefined,
+-        autoUpdate: type === "remote" ? autoUpdate : false,
+-        autoUpdateIntervalMinutes: type === "remote" ? Number(interval) || 60 : undefined,
++        template: type === "template" ? template : undefined,
++        autoUpdate: type !== "local" ? autoUpdate : false,
++        autoUpdateIntervalMinutes: type !== "local" ? Number(interval) || 60 : undefined,
+       })
+       .then(props.onClose)
+@@ -440,4 +470,5 @@ function CreateProfileDialog(props: {
+             { value: "local", label: t("Local") },
+             { value: "remote", label: t("Remote") },
++            { value: "template", label: t("Template") },
+           ]}
+           value={type}
+@@ -445,6 +476,7 @@ function CreateProfileDialog(props: {
+         />
+       </Field>
+-      {type === "remote" && (
++      {type !== "local" && (
+         <>
++          {type === "template" ? <TemplateFields value={template} change={setTemplate} /> : (
+           <Field label={t("URL")}>
+             <input
+@@ -455,4 +487,5 @@ function CreateProfileDialog(props: {
+             />
+           </Field>
++          )}
+           <Toggle label={t("Auto Update")} value={autoUpdate} onChange={setAutoUpdate} />
+           <Field label={t("Auto Update Interval")}>
+@@ -489,4 +522,5 @@ function EditProfileDialog(props: {
+   const profile = props.profile;
+   const [name, setName] = useState(profile.name);
++  const [template, setTemplate] = useState(profile.template ?? { source: "", subscriptions: "" });
+   const [remoteUrl, setRemoteUrl] = useState(profile.remoteUrl ?? "");
+   const [autoUpdate, setAutoUpdate] = useState(profile.autoUpdate);
+@@ -497,5 +531,7 @@ function EditProfileDialog(props: {
+   const changed =
+     name.trim() !== profile.name ||
+-    (profile.type === "remote" &&
++    (profile.type === "template" && (template.source !== profile.template?.source ||
++      template.subscriptions !== profile.template?.subscriptions)) ||
++    (profile.type !== "local" &&
+       (remoteUrl.trim() !== (profile.remoteUrl ?? "") ||
+         autoUpdate !== profile.autoUpdate ||
+@@ -516,4 +552,5 @@ function EditProfileDialog(props: {
+       .updateMetadata(profile.id, {
+         name: name.trim(),
++        template: profile.type === "template" ? template : undefined,
+         remoteUrl: profile.type === "remote" ? remoteUrl.trim() : undefined,
+         autoUpdate,
+@@ -532,8 +569,9 @@ function EditProfileDialog(props: {
+       </Field>
+       <Field label={t("Type")}>
+-        <input className="input" value={profile.type === "remote" ? t("Remote") : t("Local")} readOnly />
++        <input className="input" value={profile.type === "template" ? t("Template") : profile.type === "remote" ? t("Remote") : t("Local")} readOnly />
+       </Field>
+-      {profile.type === "remote" && (
++      {profile.type !== "local" && (
+         <>
++          {profile.type === "template" ? <TemplateFields value={template} change={setTemplate} /> : (
+           <Field label={t("URL")}>
+             <input
+@@ -543,4 +581,5 @@ function EditProfileDialog(props: {
+             />
+           </Field>
++          )}
+           <Toggle label={t("Auto Update")} value={autoUpdate} onChange={setAutoUpdate} />
+           <Field label={t("Auto Update Interval")}>
+@@ -566,7 +605,7 @@ function EditProfileDialog(props: {
+         <Button
+           style={{ marginInlineEnd: "auto" }}
+-          onClick={() => props.host.profileEditor.openWindow(profile.id, profile.type === "remote")}
++          onClick={() => props.host.profileEditor.openWindow(profile.id, profile.type !== "local")}
+         >
+-          {profile.type === "remote" ? t("View Content") : t("Edit Content")}
++          {profile.type !== "local" ? t("View Content") : t("Edit Content")}
+         </Button>
+         <Button onClick={requestClose}>
