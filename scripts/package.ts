@@ -264,7 +264,7 @@ async function runWindowsElectronBuilder(
   artifactArchitecture: string,
   signingConfiguration: WindowsSigningConfiguration,
 ): Promise<void> {
-  const artifactName = `SFW-\${version}-${artifactArchitecture}${developmentPackage ? "-dev" : ""}.\${ext}`;
+  const artifactName = `SFW-Tubing-\${version}-${artifactArchitecture}${developmentPackage ? "-dev" : ""}.\${ext}`;
   const unpackedDirectory = {
     x64: "win-unpacked",
     x86: "win-ia32-unpacked",
@@ -299,6 +299,7 @@ async function runWindowsElectronBuilder(
         win: {
           artifactName,
           signtoolOptions: {
+            rfc3161TimeStampServer: "http://timestamp.digicert.com",
             certificateFile: signingConfiguration.certificateFile,
             certificatePassword: signingConfiguration.certificatePassword,
           },
@@ -361,7 +362,7 @@ async function packageWindowsArchitecture(artifactArchitecture: string) {
   if (architecture === undefined) {
     throw new Error(`unknown Windows architecture: ${artifactArchitecture}`);
   }
-  const stagedPaths = ["sing-box-daemon.exe", "windows_share.node"];
+  const stagedPaths = ["tubing-template.exe", "sing-box-daemon.exe", "windows_share.node"];
   if (architecture.includesCronet) {
     stagedPaths.push("libcronet.dll");
   }
@@ -432,6 +433,19 @@ async function packageWindows() {
         "sing-box-daemon.exe",
       );
       await buildBoxdd("windows", architecture.goArchitecture, outputPath);
+      const helper = path.join(path.dirname(outputPath), "tubing-template.exe");
+      await runCheckedConcurrent(
+        "go",
+        ["build", "-trimpath", "-ldflags=-s -w", "-o", helper,
+          path.join(repositoryRoot, "tubing", "template.go")],
+        { ...goEnvironment(), GOOS: "windows", GOARCH: architecture.goArchitecture, CGO_ENABLED: "0" },
+        singBoxDirectory,
+      );
+      await runCheckedConcurrent("node", ["tubing/template.test.mjs"], {
+        ...process.env,
+        ...(process.platform === "win32" && process.arch === architecture.builderArchitectureName
+          ? { TEMPLATE_BINARY: helper } : {}),
+      });
       verifyPortableExecutableArchitecture(
         outputPath,
         architecture.portableExecutableMachine,
@@ -484,6 +498,8 @@ async function packageWindows() {
       architecture.portableExecutableMachine,
     );
   }
+  // CI passes the signing credentials only to the separate packaging step.
+  if (process.env.TUBING_STAGE_ONLY === "1") return;
   const buildEnvironment = {
     ...process.env,
     ELECTRON_BUILDER_DISABLE_BUILD_CACHE: "true",
