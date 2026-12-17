@@ -305,17 +305,17 @@ export const DESKTOP_TRANSLATIONS = {
     "fa": "تلاش مجدد",
     "ru": "Повторить",
   },
-  "The sing-box service is not installed": {
-    "zh-Hans": "sing-box 服务未安装",
-    "zh-Hant": "sing-box 服務未安裝",
-    "fa": "سرویس sing-box نصب نشده است",
-    "ru": "Служба sing-box не установлена",
+  "The Tubing service is not installed": {
+    "zh-Hans": "Tubing 服务未安装",
+    "zh-Hant": "Tubing 服務未安裝",
+    "fa": "سرویس Tubing نصب نشده است",
+    "ru": "Служба Tubing не установлена",
   },
-  "The sing-box service is not running": {
-    "zh-Hans": "sing-box 服务未运行",
-    "zh-Hant": "sing-box 服務未運行",
-    "fa": "سرویس sing-box در حال اجرا نیست",
-    "ru": "Служба sing-box не запущена",
+  "The Tubing service is not running": {
+    "zh-Hans": "Tubing 服务未运行",
+    "zh-Hant": "Tubing 服務未運行",
+    "fa": "سرویس Tubing در حال اجرا نیست",
+    "ru": "Служба Tubing не запущена",
   },
   "Incompatible service version": {
     "zh-Hans": "服务版本不兼容",

@@ -1,3 +1,53 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 3dc3b01..859c33b 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -381,5 +381,5 @@ function EndpointToolbarTitle<T>(props: {
+ }
+ 
+-const DESKTOP_LOCAL_SERVER: Server = { id: "local", name: "sing-box", url: "", secret: "" };
++const DESKTOP_LOCAL_SERVER: Server = { id: "local", name: "Tubing", url: "", secret: "" };
+ const DESKTOP_ACTIVE_KEY = "desktop-active-server";
+ 
+@@ -943,5 +943,5 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
+               <Icon name={menuOpen ? "close" : "menu"} size={18} />
+             </IconButton>
+-            <div className={styles.mobileTopbarBrand}>sing-box</div>
++            <div className={styles.mobileTopbarBrand}>Tubing</div>
+           </header>
+         )}
+@@ -958,5 +958,5 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
+             <div className={styles.sidebarTitlebar} />
+             <div className={styles.sidebarBrand}>
+-              sing-box
++              Tubing
+               {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
+             </div>
+@@ -975,5 +975,5 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
+           <nav className={cx(styles.sidebar, menuOpen && styles.open)}>
+             <div className={styles.sidebarBrand}>
+-              sing-box
++              Tubing
+               {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
+             </div>
+diff --git a/src/TrayMenu.tsx b/src/TrayMenu.tsx
+index 91a87d7..3fd4e7d 100644
+--- a/src/TrayMenu.tsx
++++ b/src/TrayMenu.tsx
+@@ -25,5 +25,5 @@ import { watchStoredValues } from "./lib/storage";
+ import styles from "./TrayMenu.module.css";
+ 
+-const TRAY_LOCAL_SERVER: Server = { id: "tray-local", name: "sing-box", url: "", secret: "" };
++const TRAY_LOCAL_SERVER: Server = { id: "tray-local", name: "Tubing", url: "", secret: "" };
+ 
+ const HOVER_CLOSE_DELAY = 180;
+@@ -254,5 +254,5 @@ function TrayMenuContent(props: { host: DesktopHost }) {
+         <div className={styles.panel} data-tray-panel>
+           <div className={styles.header}>
+-            <span className={styles.title}>sing-box</span>
++            <span className={styles.title}>Tubing</span>
+             {connected ? (
+               <Switch
 diff --git a/src/app/desktop.ts b/src/app/desktop.ts
 index 0578d2b..707f2b2 100644
 --- a/src/app/desktop.ts
@@ -35,7 +85,7 @@ index 0578d2b..707f2b2 100644
      importData(fileName: string, data: Uint8Array): Promise<void>;
      decodeData(data: Uint8Array): Promise<{ name: string }>;
 diff --git a/src/app/translations.ts b/src/app/translations.ts
-index 67007d6..c4e7258 100644
+index 67007d6..333ca25 100644
 --- a/src/app/translations.ts
 +++ b/src/app/translations.ts
 @@ -365,4 +365,8 @@ export const TRANSLATIONS = {
@@ -47,6 +97,89 @@ index 67007d6..c4e7258 100644
 +  "Subscription URLs (optional, one per line)": { "zh-Hans": "订阅地址（可选，每行一个）", "zh-Hant": "訂閱網址（選填，每行一個）", "fa": "نشانی اشتراک‌ها (اختیاری، هر خط یکی)", "ru": "Ссылки подписок (необязательно, по одной в строке)" },
    "New Profile": { "zh-Hans": "新建配置", "zh-Hant": "新建配置", "fa": "پیکربندی جدید", "ru": "Новая конфигурация" },
    "Import from File": { "zh-Hans": "从文件导入", "zh-Hant": "從文件導入", "fa": "وارد کردن از فایل", "ru": "Импорт из файла" },
+@@ -462,13 +466,13 @@ export const TRANSLATIONS = {
+   },
+   "Continue": { "zh-Hans": "继续", "zh-Hant": "繼續", "fa": "ادامه", "ru": "Продолжить" },
+-  "Cannot connect to the sing-box service": { "zh-Hans": "无法连接 sing-box 服务", "zh-Hant": "無法連接 sing-box 服務", "fa": "اتصال به سرویس sing-box ممکن نیست", "ru": "Не удаётся подключиться к службе sing-box" },
+-  "The sing-box service is not installed": { "zh-Hans": "sing-box 服务未安装", "zh-Hant": "sing-box 服務未安裝", "fa": "سرویس sing-box نصب نشده است", "ru": "Служба sing-box не установлена" },
+-  "Reinstall sing-box to restore the system service.": { "zh-Hans": "请重新安装 sing-box 软件包以恢复系统服务。", "zh-Hant": "請重新安裝 sing-box 軟體包以恢復系統服務。", "fa": "برای بازیابی سرویس سیستم، بستهٔ sing-box را دوباره نصب کنید.", "ru": "Переустановите пакет sing-box, чтобы восстановить системную службу." },
+-  "The sing-box service is not running": { "zh-Hans": "sing-box 服务未运行", "zh-Hant": "sing-box 服務未運行", "fa": "سرویس sing-box در حال اجرا نیست", "ru": "Служба sing-box не запущена" },
+-  "sing-box is being used by another user": { "zh-Hans": "sing-box 正由其他用户使用", "zh-Hant": "sing-box 正由其他使用者使用", "fa": "sing-box توسط کاربر دیگری در حال استفاده است", "ru": "sing-box используется другим пользователем" },
+-  "You can take control, which will stop the other user's sing-box service.": { "zh-Hans": "你可以接管，但这会停止其他用户的 sing-box 服务。", "zh-Hant": "你可以接管，但這會停止其他使用者的 sing-box 服務。", "fa": "می‌توانید کنترل را در دست بگیرید؛ با این کار سرویس sing-box کاربر دیگر متوقف می‌شود.", "ru": "Можно перехватить управление, но служба sing-box другого пользователя будет остановлена." },
++  "Cannot connect to the Tubing service": { "zh-Hans": "无法连接 Tubing 服务", "zh-Hant": "無法連接 Tubing 服務", "fa": "اتصال به سرویس Tubing ممکن نیست", "ru": "Не удаётся подключиться к службе Tubing" },
++  "The Tubing service is not installed": { "zh-Hans": "Tubing 服务未安装", "zh-Hant": "Tubing 服務未安裝", "fa": "سرویس Tubing نصب نشده است", "ru": "Служба Tubing не установлена" },
++  "Reinstall Tubing to restore the system service.": { "zh-Hans": "请重新安装 Tubing 软件包以恢复系统服务。", "zh-Hant": "請重新安裝 Tubing 軟體包以恢復系統服務。", "fa": "برای بازیابی سرویس سیستم، بستهٔ Tubing را دوباره نصب کنید.", "ru": "Переустановите пакет Tubing, чтобы восстановить системную службу." },
++  "The Tubing service is not running": { "zh-Hans": "Tubing 服务未运行", "zh-Hant": "Tubing 服務未運行", "fa": "سرویس Tubing در حال اجرا نیست", "ru": "Служба Tubing не запущена" },
++  "Tubing is being used by another user": { "zh-Hans": "Tubing 正由其他用户使用", "zh-Hant": "Tubing 正由其他使用者使用", "fa": "Tubing توسط کاربر دیگری در حال استفاده است", "ru": "Tubing используется другим пользователем" },
++  "You can take control, which will stop the other user's Tubing service.": { "zh-Hans": "你可以接管，但这会停止其他用户的 Tubing 服务。", "zh-Hant": "你可以接管，但這會停止其他使用者的 Tubing 服務。", "fa": "می‌توانید کنترل را در دست بگیرید؛ با این کار سرویس Tubing کاربر دیگر متوقف می‌شود.", "ru": "Можно перехватить управление, но служба Tubing другого пользователя будет остановлена." },
+   "Take Over": { "zh-Hans": "接管", "zh-Hant": "接管", "fa": "در اختیار گرفتن", "ru": "Перехватить управление" },
+-  "Take Over sing-box?": { "zh-Hans": "要接管 sing-box 吗？", "zh-Hant": "要接管 sing-box 嗎？", "fa": "کنترل sing-box را در دست می‌گیرید؟", "ru": "Перехватить управление sing-box?" },
+-  "The other user's sing-box service will stop.": { "zh-Hans": "其他用户的 sing-box 服务将被停止。", "zh-Hant": "其他使用者的 sing-box 服務將被停止。", "fa": "سرویس sing-box کاربر دیگر متوقف می‌شود.", "ru": "Служба sing-box другого пользователя будет остановлена." },
++  "Take Over Tubing?": { "zh-Hans": "要接管 Tubing 吗？", "zh-Hant": "要接管 Tubing 嗎？", "fa": "کنترل Tubing را در دست می‌گیرید؟", "ru": "Перехватить управление Tubing?" },
++  "The other user's Tubing service will stop.": { "zh-Hans": "其他用户的 Tubing 服务将被停止。", "zh-Hant": "其他使用者的 Tubing 服務將被停止。", "fa": "سرویس Tubing کاربر دیگر متوقف می‌شود.", "ru": "Служба Tubing другого пользователя будет остановлена." },
+   "Stop and Take Over": { "zh-Hans": "停止并接管", "zh-Hant": "停止並接管", "fa": "توقف و در اختیار گرفتن", "ru": "Остановить и перехватить" },
+   "Incompatible service version": { "zh-Hans": "服务版本不兼容", "zh-Hant": "服務版本不兼容", "fa": "نسخه سرویس ناسازگار است", "ru": "Несовместимая версия службы" },
+diff --git a/src/components/ui.tsx b/src/components/ui.tsx
+index 5fd3c40..acdb9c1 100644
+--- a/src/components/ui.tsx
++++ b/src/components/ui.tsx
+@@ -83,5 +83,5 @@ export function Brand(props: { className?: string; product?: string | null }) {
+   return (
+     <div className={cx("setup-brand", props.className)}>
+-      sing-box
++      Tubing
+       {product !== null && <small>{product}</small>}
+     </div>
+diff --git a/src/views/DesktopSetupView.tsx b/src/views/DesktopSetupView.tsx
+index 84983fc..15f145f 100644
+--- a/src/views/DesktopSetupView.tsx
++++ b/src/views/DesktopSetupView.tsx
+@@ -41,11 +41,11 @@ export function DesktopSetupView(props: {
+       break;
+     case "not-installed":
+-      title = t("The sing-box service is not installed");
++      title = t("The Tubing service is not installed");
+       break;
+     case "not-running":
+-      title = t("The sing-box service is not running");
++      title = t("The Tubing service is not running");
+       break;
+     case "owned-by-other-user":
+-      title = t("sing-box is being used by another user");
++      title = t("Tubing is being used by another user");
+       break;
+     case "version-mismatch":
+@@ -53,5 +53,5 @@ export function DesktopSetupView(props: {
+       break;
+     default:
+-      title = t("Cannot connect to the sing-box service");
++      title = t("Cannot connect to the Tubing service");
+       break;
+   }
+@@ -86,5 +86,5 @@ export function DesktopSetupView(props: {
+             <div className="banner">
+               <Icon name="info" />
+-              <div>{t("You can take control, which will stop the other user's sing-box service.")}</div>
++              <div>{t("You can take control, which will stop the other user's Tubing service.")}</div>
+             </div>
+           )}
+@@ -92,5 +92,5 @@ export function DesktopSetupView(props: {
+             <div className="banner error">
+               <Icon name="warning_amber" />
+-              <div>{t("Reinstall sing-box to restore the system service.")}</div>
++              <div>{t("Reinstall Tubing to restore the system service.")}</div>
+             </div>
+           )}
+@@ -164,7 +164,7 @@ export function DesktopSetupView(props: {
+       {confirmingTakeOver && (
+         <Dialog onClose={() => (repairing ? undefined : setConfirmingTakeOver(false))}>
+-          <h3>{t("Take Over sing-box?")}</h3>
++          <h3>{t("Take Over Tubing?")}</h3>
+           <p className="dialog-message">
+-            {t("The other user's sing-box service will stop.")}
++            {t("The other user's Tubing service will stop.")}
+           </p>
+           <div className="row-actions dialog-actions">
 diff --git a/src/views/ProfileViews.tsx b/src/views/ProfileViews.tsx
 index 87b8dd5..9cab65b 100644
 --- a/src/views/ProfileViews.tsx
@@ -212,3 +345,37 @@ index 87b8dd5..9cab65b 100644
 +          {profile.type !== "local" ? t("View Content") : t("Edit Content")}
          </Button>
          <Button onClick={requestClose}>
+diff --git a/src/views/SettingsView.tsx b/src/views/SettingsView.tsx
+index 61278c5..6e0ec25 100644
+--- a/src/views/SettingsView.tsx
++++ b/src/views/SettingsView.tsx
+@@ -73,4 +73,5 @@ export function SettingsView() {
+         <div>
+           <div className="list-section-title">{t("About")}</div>
++          <p>Tubing · Cornfy · Independent fork. Not affiliated with or endorsed by SagerNet.</p>
+           <div className="nav-list">
+             <NavRow
+@@ -96,10 +97,10 @@ export function SettingsView() {
+               href={
+                 host !== null
+-                  ? "https://github.com/SagerNet/sing-box"
++                  ? "https://github.com/Cornfy/SFW-tubing"
+                   : "https://github.com/SagerNet/sing-box-dashboard"
+               }
+               contextMenu={
+                 host !== null ? (
+-                  <MenuLink href="https://github.com/SagerNet/sing-box/releases">
++                  <MenuLink href="https://github.com/Cornfy/SFW-tubing/releases">
+                     {t("Releases")}
+                   </MenuLink>
+diff --git a/src/views/TaildropView.tsx b/src/views/TaildropView.tsx
+index 4548e46..4f959a9 100644
+--- a/src/views/TaildropView.tsx
++++ b/src/views/TaildropView.tsx
+@@ -612,5 +612,5 @@ function SendRequestFlow(props: {
+   let body: ReactNode;
+   if (!started) {
+-    body = <div className={styles.emptyHint}>{t("The sing-box service is not running")}</div>;
++    body = <div className={styles.emptyHint}>{t("The Tubing service is not running")}</div>;
+   } else if (!tailscale.data.loaded) {
+     body = (

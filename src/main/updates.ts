@@ -223,7 +223,7 @@ function findWindowsAsset(assets: GitHubAsset[]): GitHubAsset | null {
     throw new Error(`unsupported Windows architecture: ${process.arch}`);
   }
   const executables = assets.filter(
-    (asset) => asset.name.startsWith("SFW-Tubing-") && asset.name.endsWith(".exe"),
+    (asset) => asset.name.startsWith("Tubing-") && asset.name.endsWith(".exe"),
   );
   for (const token of updateArchitectureTokens) {
     const match = executables.find((asset) => asset.name.endsWith(`-${token}.exe`));

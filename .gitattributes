@@ -1,1 +1,1 @@
-patches/dashboard-template.patch text eol=lf -whitespace
+patches/*.patch text eol=lf -whitespace
