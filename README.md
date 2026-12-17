@@ -1,6 +1,6 @@
-# SFW Tubing
+# Tubing for Windows
 
-Windows x64 的第三方 sing-box 客户端，基于 [SagerNet 桌面端](https://github.com/SagerNet/sing-box-for-desktop) 和 sing-box v1.14.9。沿用上游产品名、服务及安装路径，请先备份配置，不建议与官方版并排安装。
+Windows x64 的第三方 sing-box 客户端，基于 [SagerNet 桌面端](https://github.com/SagerNet/sing-box-for-desktop) 和 sing-box v1.14.9。由 Cornfy 独立维护，与 SagerNet 无隶属关系，不代表上游。请在本仓库反馈问题。原项目版权及许可见 LICENSE。
 
 ## 模板配置
 
@@ -24,7 +24,7 @@ Windows x64 的第三方 sing-box 客户端，基于 [SagerNet 桌面端](https:
 ## 构建与发布
 
 - `build-config.json` 锁定内核仓库、提交和桌面端基线。修改内核时，先确认该提交的 `clients/desktop` 与桌面基线一致。
-- 递归初始化子模块后，在仓库根目录运行 `git -C dashboard apply ../patches/dashboard-template.patch`。补丁只需应用一次。更新 Dashboard 后先用 `git apply --check` 检查兼容性。
+- 递归初始化子模块后，在仓库根目录先运行 `git -C ../sing-box apply ../SFW-tubing/patches/windows-brand.patch`（仅用于独立的 Windows 构建检出），再运行 `git -C dashboard apply ../patches/dashboard-template.patch`。补丁只需应用一次。更新 Dashboard 后先用 `git apply --check` 检查兼容性。
 - Windows 构建使用同级目录 `sing-box`，版本见 `version.json`、`package.json` 和 `rust-toolchain.toml`。安装锁定依赖后执行 `pnpm run package:win x64`。签名配置读取本地忽略文件 `signing.local.json` 的 `windows.certificateFile` 和 `windows.certificatePassword`。
 - Actions 使用 `WINDOWS_CERTIFICATE_BASE64` 和 `WINDOWS_CERTIFICATE_PASSWORD`。更换证书时同步更新工作流中的 SHA-256 指纹。自签名证书不会自动取得 Windows 公共信任。
 - 推送 `release/template` 会构建并发布。工作流出现在默认分支后，也可手动选择发布分支验证，默认不发布。功能分支不触发发布。
@@ -47,4 +47,7 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with this program. If not, see <http://www.gnu.org/licenses/>.
+
+In addition, no derivative work may use the name or imply association
+with this application without prior consent.
 ```
