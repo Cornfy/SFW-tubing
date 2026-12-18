@@ -21,14 +21,16 @@ index 3dc3b01..859c33b 100644
              <div className={styles.sidebarBrand}>
 -              sing-box
 +              Tubing
-               {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
+-              {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
++              {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version.replace(/-tubing\.\d+$/, "")}</span>}
              </div>
 @@ -975,5 +975,5 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
            <nav className={cx(styles.sidebar, menuOpen && styles.open)}>
              <div className={styles.sidebarBrand}>
 -              sing-box
 +              Tubing
-               {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
+-              {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
++              {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version.replace(/-tubing\.\d+$/, "")}</span>}
              </div>
 diff --git a/src/TrayMenu.tsx b/src/TrayMenu.tsx
 index 91a87d7..3fd4e7d 100644
@@ -368,6 +370,20 @@ index 61278c5..6e0ec25 100644
 +                  <MenuLink href="https://github.com/Cornfy/SFW-tubing/releases">
                      {t("Releases")}
                    </MenuLink>
+@@ -401,5 +402,5 @@
+           <button type="button" className="settings-row" onClick={openUpdateDialog}>
+             <span className="settings-row-label">
+-              {t("New version available: {version}", { version: updates.info.versionName })}
++              {t("New version available: {version}", { version: updates.info.versionName.replace(/-tubing\.\d+$/, "") })}
+             </span>
+             <Icon name="keyboard_arrow_right" size={14} />
+@@ -568,5 +569,5 @@
+               <div className="settings-row" {...copyMenu.triggerProps}>
+                 <span className="settings-row-label">{t("Version")}</span>
+-                <span className="nav-row-detail">{coreVersion}</span>
++                <span className="nav-row-detail">{coreVersion.replace(/-tubing\.\d+$/, "")}</span>
+                 {copyMenu.element}
+               </div>
 diff --git a/src/views/TaildropView.tsx b/src/views/TaildropView.tsx
 index 4548e46..4f959a9 100644
 --- a/src/views/TaildropView.tsx
@@ -379,3 +395,13 @@ index 4548e46..4f959a9 100644
 +    body = <div className={styles.emptyHint}>{t("The Tubing service is not running")}</div>;
    } else if (!tailscale.data.loaded) {
      body = (
+diff --git a/src/views/UpdateViews.tsx b/src/views/UpdateViews.tsx
+--- a/src/views/UpdateViews.tsx
++++ b/src/views/UpdateViews.tsx
+@@ -220,5 +220,5 @@
+       <h3>{t("Check Update")}</h3>
+       <p className="dialog-message">
+-        {t("New version available: {version}", { version: info.versionName })}
++        {t("New version available: {version}", { version: info.versionName.replace(/-tubing\.\d+$/, "") })}
+         {info.fileSize > 0 && ` (${formatBytes(info.fileSize)})`}
+       </p>
