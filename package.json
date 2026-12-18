@@ -1,17 +1,16 @@
 {
-  "name": "sing-box",
+  "name": "tubing",
   "desktopName": "sing-box.desktop",
   "private": true,
-  "description": "Windows and Linux client for sing-box, the universal proxy platform.",
-  "homepage": "https://github.com/sagernet/sing-box-for-desktop",
+  "description": "Tubing desktop client by Cornfy.",
+  "homepage": "https://github.com/Cornfy/SFW-tubing",
   "license": "GPL-3.0-or-later",
   "author": {
-    "name": "SagerNet",
-    "email": "contact-sagernet@sekai.icu"
+    "name": "Cornfy"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SagerNet/sing-box-for-desktop.git"
+    "url": "git+https://github.com/Cornfy/SFW-tubing.git"
   },
   "type": "module",
   "packageManager": "pnpm@11.13.0",
