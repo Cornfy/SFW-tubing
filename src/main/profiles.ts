@@ -20,7 +20,7 @@ import { Preference, settingsDatabase } from "./database";
 import { serviceStartOptions } from "./settings";
 import { userAgent } from "./userAgent";
 import { applicationService } from "./worker";
-import { compileTemplate, prepareTemplate, type TemplateSource } from "./template";
+import { compileTemplate, prepareTemplate, renderTemplate, type TemplateSource } from "./template";
 import { daemonState } from "./state";
 
 const MINIMUM_UPDATE_INTERVAL_MINUTES = 15;
@@ -243,26 +243,30 @@ async function fetchRemoteContent(remoteUrl: string): Promise<string> {
   return await readLimitedResponse(response, MAXIMUM_REMOTE_PROFILE_BYTES);
 }
 
-async function generateTemplate(input?: TemplateSource): Promise<string> {
+function isPlainSource(id: string): boolean {
+  return !!settingsDatabase().prepare("SELECT 1 FROM template_sources WHERE id = ? AND plain = 1").get(id);
+}
+
+async function generateTemplate(input?: TemplateSource, expectedPlain?: boolean) {
   if (!input) throw new Error("Missing template source");
-  const text = await prepareTemplate(input, fetchRemoteContent);
+  const prepared = await prepareTemplate(input, fetchRemoteContent, expectedPlain);
   const executable = app.isPackaged
     ? join(process.resourcesPath, "daemon", "tubing-template.exe")
     : join(app.getAppPath(), "bin", "windows", process.arch, "tubing-template.exe");
-  const content = await compileTemplate(executable, text);
-  await checkConfig(content);
-  return content;
+  const content = await renderTemplate(prepared, (text) => compileTemplate(executable, text), checkConfig);
+  return { content, plain: prepared.plain };
 }
 
-function saveTemplate(id: string, input: TemplateSource) {
+function saveTemplate(id: string, input: TemplateSource, plain: boolean) {
   settingsDatabase()
-    .prepare("INSERT OR REPLACE INTO template_sources (id, source, subscriptions) VALUES (?, ?, ?)")
-    .run(id, input.source, input.subscriptions);
+    .prepare("INSERT OR REPLACE INTO template_sources (id, source, subscriptions, plain) VALUES (?, ?, ?, ?)")
+    .run(id, input.source, input.subscriptions, plain ? 1 : 0);
 }
 
 async function insertProfile(
   profile: ProfileMetadata,
   content: string,
+  plain = false,
 ): Promise<ProfileMetadata> {
   await atomicWriteFile(contentPath(profile.id), content);
   const store = settingsDatabase();
@@ -292,7 +296,7 @@ async function insertProfile(
         profile.lastUpdated ?? null,
         nextOrder,
       );
-    if (profile.template) saveTemplate(profile.id, profile.template);
+    if (profile.template) saveTemplate(profile.id, profile.template, plain);
     writeSelectedProfileId(profile.id);
   })();
   notifyChanged();
@@ -389,7 +393,7 @@ function updateRemoteProfile(id: string): Promise<void> {
     const profile = findProfile(id);
     let remoteContent: string;
     if (profile.type === "template") {
-      remoteContent = await generateTemplate(profile.template);
+      remoteContent = (await generateTemplate(profile.template, isPlainSource(id))).content;
     } else {
       if (profile.type !== "remote" || !profile.remoteUrl) throw new Error("Not an updatable profile");
       remoteContent = await fetchRemoteContent(profile.remoteUrl);
@@ -503,8 +507,9 @@ const handlers: Record<
     let content: string;
     if (init.type === "template") {
       profile.template = init.template;
-      content = await generateTemplate(init.template);
+      const result = await generateTemplate(init.template);
       profile.lastUpdated = Date.now();
+      return await insertProfile(profile, result.content, result.plain);
     } else if (init.type === "remote") {
       if (!init.remoteUrl) {
         throw new Error("missing remote URL");
@@ -526,10 +531,13 @@ const handlers: Record<
     await runProfileOperation(id, async () => {
       const profile = findProfile(id);
       let remoteContent: string | null = null;
+      let plain = false;
       const template = profile.type === "template" ? patch.template : undefined;
       if (template && (template.source !== profile.template?.source ||
           template.subscriptions !== profile.template?.subscriptions)) {
-        remoteContent = await generateTemplate(template);
+        const result = await generateTemplate(template);
+        plain = result.plain;
+        remoteContent = result.content;
         await atomicWriteFile(contentPath(id), remoteContent);
       }
       if (
@@ -544,7 +552,7 @@ const handlers: Record<
       const store = settingsDatabase();
       store.transaction(() => {
         if (template && remoteContent !== null) {
-          saveTemplate(id, template);
+          saveTemplate(id, template, plain);
           store.prepare("UPDATE profiles SET last_updated = ? WHERE id = ?").run(Date.now(), id);
         }
         if (patch.name !== undefined) {
@@ -708,7 +716,7 @@ const handlers: Record<
     }
     if (templateSource) {
       if (!profile.template) throw new Error("Missing template source");
-      const text = await prepareTemplate(profile.template, fetchRemoteContent);
+      const { text } = await prepareTemplate(profile.template, fetchRemoteContent, isPlainSource(id));
       await writeFile(result.filePath, text, "utf8");
     } else {
       await copyFile(contentPath(id), result.filePath);
