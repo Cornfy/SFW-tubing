@@ -164,6 +164,10 @@ function createSchema(store: SettingsDatabase): void {
       item_order INTEGER NOT NULL
     );`,
   );
+  // Existing profiles were required to be subscription templates.
+  if (!store.prepare("SELECT 1 FROM pragma_table_info('template_sources') WHERE name = 'plain'").get()) {
+    store.exec("ALTER TABLE template_sources ADD COLUMN plain INTEGER NOT NULL DEFAULT 0");
+  }
 }
 
 export function settingsDatabase(): SettingsDatabase {
