@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 90
     outputs:
       version: ${{ steps.versions.outputs.version }}
+      display_version: ${{ steps.versions.outputs.display_version }}
     defaults:
       run:
         shell: pwsh
@@ -39,6 +40,7 @@ jobs:
           $config = Get-Content build-config.json -Raw | ConvertFrom-Json
           $version = Get-Content version.json -Raw | ConvertFrom-Json
           if ($config.core_ref -notmatch '^[a-f0-9]{40}$') { throw "Invalid core revision" }
+          "display_version=$($version.version)" >> $env:GITHUB_OUTPUT
           $version.version = "$($version.version)-tubing.$env:GITHUB_RUN_NUMBER"
           $version | ConvertTo-Json | Set-Content version.json -Encoding utf8NoBOM
           "version=$($version.version)" >> $env:GITHUB_OUTPUT
@@ -140,4 +142,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          gh release create "v${{ needs.build.outputs.version }}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tubing ${{ needs.build.outputs.version }}" --notes "Windows x64 · Self-signed by Cornfy. Back up existing sing-box profiles before installation." Tubing-*.exe SHA256SUMS.txt
+          gh release create "v${{ needs.build.outputs.version }}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tubing ${{ needs.build.outputs.display_version }}" --generate-notes Tubing-*.exe SHA256SUMS.txt
