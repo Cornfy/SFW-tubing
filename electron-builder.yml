@@ -1,4 +1,4 @@
-productName: sing-box
+productName: Tubing
 copyright: nekohasekai
 publish: null
 afterPack: scripts/afterPack.cjs
@@ -43,23 +43,25 @@ extraResources:
     to: icons/512x512.png
 fileAssociations:
   - ext: bpf
-    name: sing-box profile
-    description: sing-box profile
+    name: Tubing profile
+    description: Tubing profile
     mimeType: application/x-sing-box-profile
 win:
-  appId: io.nekohasekai.sfw
+  appId: io.cornfy.tubing
   forceCodeSigning: true
-  icon: resources/icon.ico
+  icon: resources/tubing.ico
   signtoolOptions:
     signingHashAlgorithms:
       - sha256
   extraResources:
-    - from: resources/tray.ico
+    - from: resources/tubing.ico
       to: tray.ico
-    - from: resources/trayStopped.ico
+    - from: resources/tubing-stopped.ico
       to: trayStopped.ico
-    - from: bin/windows/${arch}/sing-box-daemon.exe
-      to: daemon/sing-box-daemon.exe
+    - from: bin/windows/${arch}/tubing-template.exe
+      to: daemon/tubing-template.exe
+    - from: bin/windows/${arch}/Tubing-daemon.exe
+      to: daemon/Tubing-daemon.exe
     - from: bin/windows/${arch}
       to: daemon
       filter:
@@ -79,7 +81,7 @@ win:
       to: native/windows_share.node
   target:
     - nsis
-  artifactName: SFW-${version}-${env.SFW_ARCHITECTURE}.${ext}
+  artifactName: Tubing-${version}-${env.SFW_ARCHITECTURE}.${ext}
 nsis:
   oneClick: false
   buildUniversalInstaller: false
@@ -94,7 +96,7 @@ nsis:
   allowToChangeInstallationDirectory: false
   deleteAppDataOnUninstall: false
   include: build/installer.nsh
-  artifactName: SFW-${version}-${env.SFW_ARCHITECTURE}.${ext}
+  artifactName: Tubing-${version}-${env.SFW_ARCHITECTURE}.${ext}
 linux:
   appId: io.nekohasekai.sfl
   syncDesktopName: true

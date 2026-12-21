@@ -1,0 +1,145 @@
+name: Tubing Windows
+on:
+  push:
+    branches: [release/template]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the signed installer
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/release/template'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.versions.outputs.version }}
+      display_version: ${{ steps.versions.outputs.display_version }}
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: desktop
+    env:
+      SFW_ARCHITECTURE: x64
+      GOMAXPROCS: '4'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: desktop
+          submodules: recursive
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Read locked versions
+        id: versions
+        run: |
+          $config = Get-Content build-config.json -Raw | ConvertFrom-Json
+          $version = Get-Content version.json -Raw | ConvertFrom-Json
+          if ($config.core_ref -notmatch '^[a-f0-9]{40}$') { throw "Invalid core revision" }
+          "display_version=$($version.version)" >> $env:GITHUB_OUTPUT
+          $version.version = "$($version.version)-tubing.$env:GITHUB_RUN_NUMBER"
+          $version | ConvertTo-Json | Set-Content version.json -Encoding utf8NoBOM
+          "version=$($version.version)" >> $env:GITHUB_OUTPUT
+          "repo=$($config.core_repository)" >> $env:GITHUB_OUTPUT
+          "core=$($config.core_ref)" >> $env:GITHUB_OUTPUT
+          "go=$($version.go_version.Substring(2))" >> $env:GITHUB_OUTPUT
+          "node=$((Get-Content package.json -Raw | ConvertFrom-Json).engines.node)" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ steps.versions.outputs.repo }}
+          ref: ${{ steps.versions.outputs.core }}
+          path: sing-box
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: desktop/package.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ steps.versions.outputs.go }}
+          cache-dependency-path: sing-box/go.sum
+      - name: Verify baselines and apply the dashboard patch
+        run: |
+          $config = Get-Content build-config.json -Raw | ConvertFrom-Json
+          $base = $config.desktop_base
+          git merge-base --is-ancestor $base HEAD
+          if ($LASTEXITCODE) { throw "Desktop base mismatch" }
+          if ((git -C ../sing-box rev-parse HEAD:clients/desktop) -ne $base) { throw "Core base mismatch" }
+          # ReadTag in the core build tool uses git describe. This tag stays on the runner.
+          git -C ../sing-box tag "v${{ steps.versions.outputs.version }}"
+          if ($LASTEXITCODE) { throw "Unable to label build" }
+          git -C ../sing-box apply ../desktop/patches/windows-brand.patch
+          if ($LASTEXITCODE) { throw "Windows branding patch failed" }
+          git -C dashboard apply ../patches/dashboard-template.patch
+          if ($LASTEXITCODE) { throw "Dashboard patch failed" }
+          rustup show active-toolchain
+      - name: Install locked dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm -C dashboard install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go -C ../sing-box mod download github.com/sagernet/cronet-go/lib/windows_amd64
+      - name: Build x64 application, daemon and template helper
+        env:
+          TUBING_STAGE_ONLY: '1'
+        run: |
+          pnpm run package:win x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm run typecheck
+      - name: Sign, package and verify
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'tubing.pfx'
+          try {
+            if (!$env:PFX_BASE64 -or !$env:PFX_PASSWORD) { throw "Missing Windows signing secrets" }
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+            @{windows=@{certificateFile=$pfx;certificatePassword=$env:PFX_PASSWORD}} |
+              ConvertTo-Json | Set-Content signing.local.json -Encoding utf8NoBOM
+            Remove-Item Env:PFX_BASE64, Env:PFX_PASSWORD
+            pnpm exec tsx scripts/package.ts win-architecture x64
+            if ($LASTEXITCODE) { throw "Packaging failed" }
+            $installer = @(Get-ChildItem release/Tubing-*.exe)
+            if ($installer.Count -ne 1) { throw "Expected one installer" }
+            $root = 'release/win-unpacked'
+            foreach ($file in @($installer[0].FullName, "$root/Tubing.exe", "$root/resources/daemon/Tubing-daemon.exe", "$root/resources/daemon/tubing-template.exe", "$root/resources/native/windows_share.node")) {
+              $sig = Get-AuthenticodeSignature -LiteralPath $file
+              if (!$sig.SignerCertificate -or !$sig.TimeStamperCertificate -or $sig.Status -notin @('Valid','NotTrusted','UnknownError')) { throw "Missing or invalid signature on $file" }
+              if ($sig.SignerCertificate.GetCertHashString('SHA256') -ne 'F0F8B822C35E18567B6D409C25202A897C6B8B59D20748ED947E39E7EA463692') { throw "Unexpected signer on $file" }
+            }
+            Get-FileHash $installer[0].FullName | ForEach-Object { "$($_.Hash)  $($installer[0].Name)" } | Set-Content release/SHA256SUMS.txt
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $pfx, signing.local.json
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tubing-x64
+          path: |
+            desktop/release/Tubing-*.exe
+            desktop/release/SHA256SUMS.txt
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tubing-x64
+      - name: Publish signed installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "v${{ needs.build.outputs.version }}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tubing ${{ needs.build.outputs.display_version }}" --generate-notes Tubing-*.exe SHA256SUMS.txt
