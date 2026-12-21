@@ -214,7 +214,7 @@ export function createDesktopHost(): DesktopHost {
       writeContent: (id, content) => bridge.profiles.writeContent(id, content),
       updateRemote: (id) => bridge.profiles.updateRemote(id),
       pickImportFile: () => bridge.profiles.pickImportFile(),
-      exportFile: (id) => bridge.profiles.exportFile(id),
+      exportFile: (id, source) => bridge.profiles.exportFile(id, source),
       importData: (fileName, data) => bridge.profiles.importData(fileName, data),
       decodeData: (data) => bridge.profiles.decodeData(data),
       exportData: (id) => bridge.profiles.exportData(id),

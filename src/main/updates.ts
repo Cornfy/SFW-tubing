@@ -23,7 +23,7 @@ import { parseBooleanPreference, Preference } from "./database";
 import { desktopService } from "./daemon";
 import { userAgent } from "./userAgent";
 
-const RELEASES_URL = "https://api.github.com/repos/SagerNet/sing-box/releases";
+const RELEASES_URL = "https://api.github.com/repos/Cornfy/SFW-tubing/releases";
 const RELEASES_REQUEST_TIMEOUT_MILLISECONDS = 30_000;
 const EXIT_CODE_CANCELLED = 1223;
 const EXIT_CODE_LAUNCH_FAILED = 1224;
@@ -34,7 +34,7 @@ const WINDOWS_UPDATE_ARCHITECTURES: Partial<Record<NodeJS.Architecture, string[]
 };
 const updateArchitectureTokens = WINDOWS_UPDATE_ARCHITECTURES[process.arch];
 const UPDATES_SUPPORTED = process.platform === "win32" && updateArchitectureTokens !== undefined;
-const APP_IS_PRERELEASE = prerelease(__APP_VERSION__) !== null;
+const APP_IS_PRERELEASE = prerelease(__APP_VERSION__) !== null && !__APP_VERSION__.includes("-tubing.");
 
 function parseString(value: unknown): string {
   if (typeof value !== "string") {
@@ -167,6 +167,7 @@ function loadCachedUpdate(): boolean {
   const track = currentTrack();
   if (
     info === null ||
+    !info.downloadURL.startsWith("https://github.com/Cornfy/SFW-tubing/releases/download/") ||
     (track === "stable" && info.isPrerelease) ||
     !shouldIncludeVersion(info.versionName, track)
   ) {
@@ -222,7 +223,7 @@ function findWindowsAsset(assets: GitHubAsset[]): GitHubAsset | null {
     throw new Error(`unsupported Windows architecture: ${process.arch}`);
   }
   const executables = assets.filter(
-    (asset) => asset.name.startsWith("SFW-") && asset.name.endsWith(".exe"),
+    (asset) => asset.name.startsWith("Tubing-") && asset.name.endsWith(".exe"),
   );
   for (const token of updateArchitectureTokens) {
     const match = executables.find((asset) => asset.name.endsWith(`-${token}.exe`));

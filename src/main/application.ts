@@ -11,7 +11,7 @@ export function registerApplication(showMainWindow: () => void) {
       try {
         switch (method) {
           case "version":
-            return { ok: true, value: __APP_VERSION__ };
+            return { ok: true, value: __APP_VERSION__.replace(/-tubing\.\d+$/, "") };
           case "shareFile": {
             const window = BrowserWindow.fromWebContents(event.sender);
             if (window === null) {

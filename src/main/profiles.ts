@@ -20,6 +20,7 @@ import { Preference, settingsDatabase } from "./database";
 import { serviceStartOptions } from "./settings";
 import { userAgent } from "./userAgent";
 import { applicationService } from "./worker";
+import { compileTemplate, prepareTemplate, renderTemplate, type TemplateSource } from "./template";
 import { daemonState } from "./state";
 
 const MINIMUM_UPDATE_INTERVAL_MINUTES = 15;
@@ -34,6 +35,8 @@ interface ProfileRow {
   name: string;
   type: string;
   remote_url: string | null;
+  source: string | null;
+  subscriptions: string | null;
   auto_update: number;
   auto_update_interval_minutes: number;
   last_updated: number | null;
@@ -98,6 +101,9 @@ function profileFromRow(row: ProfileRow): ProfileMetadata {
     autoUpdate: row.auto_update !== 0,
     autoUpdateIntervalMinutes: row.auto_update_interval_minutes,
   };
+  if (profile.type === "template" && row.source !== null) {
+    profile.template = { source: row.source, subscriptions: row.subscriptions ?? "" };
+  }
   if (row.remote_url !== null) {
     profile.remoteUrl = row.remote_url;
   }
@@ -109,7 +115,7 @@ function profileFromRow(row: ProfileRow): ProfileMetadata {
 
 function listProfiles(): ProfileMetadata[] {
   const rows = settingsDatabase()
-    .prepare("SELECT * FROM profiles ORDER BY item_order ASC")
+    .prepare("SELECT * FROM profiles LEFT JOIN template_sources USING (id) ORDER BY item_order ASC")
     .all() as unknown as ProfileRow[];
   return rows.map(profileFromRow);
 }
@@ -124,7 +130,7 @@ function writeSelectedProfileId(id: string | null): void {
 
 function findProfile(id: string): ProfileMetadata {
   const row = settingsDatabase()
-    .prepare("SELECT * FROM profiles WHERE id = ?")
+    .prepare("SELECT * FROM profiles LEFT JOIN template_sources USING (id) WHERE id = ?")
     .get(id) as ProfileRow | undefined;
   if (row === undefined) {
     throw new Error(`profile not found: ${id}`);
@@ -237,9 +243,30 @@ async function fetchRemoteContent(remoteUrl: string): Promise<string> {
   return await readLimitedResponse(response, MAXIMUM_REMOTE_PROFILE_BYTES);
 }
 
+function isPlainSource(id: string): boolean {
+  return !!settingsDatabase().prepare("SELECT 1 FROM template_sources WHERE id = ? AND plain = 1").get(id);
+}
+
+async function generateTemplate(input?: TemplateSource, expectedPlain?: boolean) {
+  if (!input) throw new Error("Missing template source");
+  const prepared = await prepareTemplate(input, fetchRemoteContent, expectedPlain);
+  const executable = app.isPackaged
+    ? join(process.resourcesPath, "daemon", "tubing-template.exe")
+    : join(app.getAppPath(), "bin", "windows", process.arch, "tubing-template.exe");
+  const content = await renderTemplate(prepared, (text) => compileTemplate(executable, text), checkConfig);
+  return { content, plain: prepared.plain };
+}
+
+function saveTemplate(id: string, input: TemplateSource, plain: boolean) {
+  settingsDatabase()
+    .prepare("INSERT OR REPLACE INTO template_sources (id, source, subscriptions, plain) VALUES (?, ?, ?, ?)")
+    .run(id, input.source, input.subscriptions, plain ? 1 : 0);
+}
+
 async function insertProfile(
   profile: ProfileMetadata,
   content: string,
+  plain = false,
 ): Promise<ProfileMetadata> {
   await atomicWriteFile(contentPath(profile.id), content);
   const store = settingsDatabase();
@@ -269,6 +296,7 @@ async function insertProfile(
         profile.lastUpdated ?? null,
         nextOrder,
       );
+    if (profile.template) saveTemplate(profile.id, profile.template, plain);
     writeSelectedProfileId(profile.id);
   })();
   notifyChanged();
@@ -363,11 +391,14 @@ function intervalOrDefault(profile: ProfileMetadata): number {
 function updateRemoteProfile(id: string): Promise<void> {
   return runProfileOperation(id, async () => {
     const profile = findProfile(id);
-    if (profile.type !== "remote" || !profile.remoteUrl) {
-      throw new Error("not a remote profile");
+    let remoteContent: string;
+    if (profile.type === "template") {
+      remoteContent = (await generateTemplate(profile.template, isPlainSource(id))).content;
+    } else {
+      if (profile.type !== "remote" || !profile.remoteUrl) throw new Error("Not an updatable profile");
+      remoteContent = await fetchRemoteContent(profile.remoteUrl);
+      await checkConfig(remoteContent);
     }
-    const remoteContent = await fetchRemoteContent(profile.remoteUrl);
-    await checkConfig(remoteContent);
     try {
       const oldContent = await readFile(contentPath(profile.id), "utf-8");
       if (oldContent !== remoteContent) {
@@ -420,7 +451,7 @@ function nextUpdateTime(profile: ProfileMetadata): number {
 async function runDueProfileUpdates(): Promise<void> {
   const now = Date.now();
   const dueProfiles = listProfiles().filter((profile) => {
-    if (profile.type !== "remote" || !profile.autoUpdate) {
+    if (profile.type === "local" || !profile.autoUpdate) {
       return false;
     }
     return nextUpdateTime(profile) <= now;
@@ -443,7 +474,7 @@ function reconfigureAutoUpdate(): void {
     updateTimer = null;
   }
   const enabled = listProfiles().filter(
-    (profile) => profile.type === "remote" && profile.autoUpdate,
+    (profile) => profile.type !== "local" && profile.autoUpdate,
   );
   if (enabled.length === 0) {
     return;
@@ -469,12 +500,17 @@ const handlers: Record<
       id: crypto.randomUUID(),
       name: uniqueName(init.name),
       type: init.type,
-      autoUpdate: init.autoUpdate ?? init.type === "remote",
+      autoUpdate: init.autoUpdate ?? init.type !== "local",
       autoUpdateIntervalMinutes:
         init.autoUpdateIntervalMinutes ?? DEFAULT_UPDATE_INTERVAL_MINUTES,
     };
     let content: string;
-    if (init.type === "remote") {
+    if (init.type === "template") {
+      profile.template = init.template;
+      const result = await generateTemplate(init.template);
+      profile.lastUpdated = Date.now();
+      return await insertProfile(profile, result.content, result.plain);
+    } else if (init.type === "remote") {
       if (!init.remoteUrl) {
         throw new Error("missing remote URL");
       }
@@ -495,6 +531,15 @@ const handlers: Record<
     await runProfileOperation(id, async () => {
       const profile = findProfile(id);
       let remoteContent: string | null = null;
+      let plain = false;
+      const template = profile.type === "template" ? patch.template : undefined;
+      if (template && (template.source !== profile.template?.source ||
+          template.subscriptions !== profile.template?.subscriptions)) {
+        const result = await generateTemplate(template);
+        plain = result.plain;
+        remoteContent = result.content;
+        await atomicWriteFile(contentPath(id), remoteContent);
+      }
       if (
         patch.remoteUrl !== undefined &&
         profile.type === "remote" &&
@@ -506,6 +551,10 @@ const handlers: Record<
       }
       const store = settingsDatabase();
       store.transaction(() => {
+        if (template && remoteContent !== null) {
+          saveTemplate(id, template, plain);
+          store.prepare("UPDATE profiles SET last_updated = ? WHERE id = ?").run(Date.now(), id);
+        }
         if (patch.name !== undefined) {
           store
             .prepare("UPDATE profiles SET name = ? WHERE id = ?")
@@ -556,6 +605,7 @@ const handlers: Record<
       findProfile(id);
       const store = settingsDatabase();
       store.transaction(() => {
+        store.prepare("DELETE FROM template_sources WHERE id = ?").run(id);
         store.prepare("DELETE FROM profiles WHERE id = ?").run(id);
         if (selectedProfileId() === id) {
           const firstRow = store
@@ -609,7 +659,7 @@ const handlers: Record<
 
   async writeContent(id: string, content: string): Promise<void> {
     await runProfileOperation(id, async () => {
-      findProfile(id);
+      if (findProfile(id).type === "template") throw new Error("Edit the template source instead");
       await atomicWriteFile(contentPath(id), content);
       notifyChanged();
     });
@@ -636,7 +686,7 @@ const handlers: Record<
     data: Uint8Array;
   } | null> {
     const result = await dialog.showOpenDialog({
-      filters: [{ name: "sing-box profile", extensions: ["json", "bpf"] }],
+      filters: [{ name: "Tubing profile", extensions: ["json", "bpf"] }],
       properties: ["openFile"],
     });
     if (result.canceled || result.filePaths.length === 0) {
@@ -655,16 +705,22 @@ const handlers: Record<
     return { name: content.name };
   },
 
-  async exportFile(id: string): Promise<boolean> {
+  async exportFile(id: string, templateSource = false): Promise<boolean> {
     const profile = findProfile(id);
     const result = await dialog.showSaveDialog({
-      defaultPath: `${profile.name}.json`,
-      filters: [{ name: "sing-box configuration", extensions: ["json"] }],
+      defaultPath: templateSource ? `${profile.name}.template.json` : `${profile.name}.json`,
+      filters: [{ name: "Tubing configuration", extensions: ["json"] }],
     });
     if (result.canceled || !result.filePath) {
       return false;
     }
-    await copyFile(contentPath(id), result.filePath);
+    if (templateSource) {
+      if (!profile.template) throw new Error("Missing template source");
+      const { text } = await prepareTemplate(profile.template, fetchRemoteContent, isPlainSource(id));
+      await writeFile(result.filePath, text, "utf8");
+    } else {
+      await copyFile(contentPath(id), result.filePath);
+    }
     return true;
   },
 
@@ -672,7 +728,7 @@ const handlers: Record<
     const profile = findProfile(id);
     const result = await dialog.showSaveDialog({
       defaultPath: `${profile.name}.bpf`,
-      filters: [{ name: "sing-box profile", extensions: ["bpf"] }],
+      filters: [{ name: "Tubing profile", extensions: ["bpf"] }],
     });
     if (result.canceled || !result.filePath) {
       return false;

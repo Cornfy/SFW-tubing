@@ -159,6 +159,11 @@ function createSchema(store: SettingsDatabase): void {
       last_updated INTEGER,
       item_order INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS template_sources (
+      id TEXT PRIMARY KEY,
+      source TEXT NOT NULL,
+      subscriptions TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS preferences (
       name TEXT PRIMARY KEY,
       data BLOB NOT NULL
@@ -171,6 +176,10 @@ function createSchema(store: SettingsDatabase): void {
       item_order INTEGER NOT NULL
     );`,
   );
+  // Existing profiles were required to be subscription templates.
+  if (!store.prepare("SELECT 1 FROM pragma_table_info('template_sources') WHERE name = 'plain'").get()) {
+    store.exec("ALTER TABLE template_sources ADD COLUMN plain INTEGER NOT NULL DEFAULT 0");
+  }
 }
 
 export async function initializeSettingsDatabase(): Promise<void> {
